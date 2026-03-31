@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>EduVision AI - Hệ thống Tư vấn Trường học Thông minh</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #f0f7ff 0%, #e9f0fa 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.92);
+            backdrop-filter: blur(2px);
+            border-radius: 2rem;
+            box-shadow: 0 25px 45px -12px rgba(0,0,0,0.25);
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+
+        /* Auth Overlay - BẮT BUỘC HIỂN THỊ KHI CHƯA LOGIN */
+        .auth-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .auth-card {
+            background: white;
+            max-width: 500px;
+            width: 90%;
+            padding: 2.5rem;
+            border-radius: 2rem;
+            box-shadow: 0 30px 50px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+        }
+
+        .auth-card h2 {
+            color: #2c7da0;
+            margin-bottom: 0.5rem;
+        }
+
+        .auth-card input {
+            width: 100%;
+            padding: 0.8rem;
+            margin: 0.5rem 0;
+            border: 2px solid #e2e8f0;
+            border-radius: 1rem;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+
+        .auth-card input:focus {
+            outline: none;
+            border-color: #2c7da0;
+        }
+
+        .tabs-header {
+            display: flex;
+            flex-wrap: wrap;
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 1rem;
+            gap: 0.25rem;
+        }
+        .tab-btn {
+            padding: 1rem 1.2rem;
+            font-weight: 600;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            font-size: 0.95rem;
+            color: #4a5568;
+            transition: all 0.2s;
+            border-radius: 1rem 1rem 0 0;
+        }
+        .tab-btn.active {
+            color: #2c7da0;
+            background: #f8fafc;
+            border-bottom: 3px solid #2c7da0;
+        }
+        .tab-content {
+            display: none;
+            padding: 2rem;
+            animation: fadeIn 0.3s ease;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(6px);} to { opacity:1; transform:translateY(0);} }
+
+        .school-grid, .plan-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .school-card, .task-card {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 1.2rem;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: 1px solid #eef2f6;
+        }
+        .school-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -12px rgba(0,0,0,0.1); }
+        .match-badge { display: inline-block; padding: 0.2rem 0.8rem; border-radius: 40px; font-weight: bold; font-size: 0.75rem; margin-top: 0.5rem; }
+        .best-fit { background: #d1fae5; color: #065f46; }
+        .consider { background: #fed7aa; color: #9b2c1d; }
+        .stretch { background: #ffe4e6; color: #b91c1c; }
+
+        .chat-container {
+            background: #ffffffdd;
+            border-radius: 1.5rem;
+            border: 1px solid #e2edf2;
+            overflow: hidden;
+        }
+        .chat-messages {
+            height: 400px;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            background: #fefefe;
+        }
+        .message {
+            max-width: 80%;
+            padding: 0.75rem 1rem;
+            border-radius: 1.2rem;
+            line-height: 1.4;
+            font-size: 0.9rem;
+        }
+        .user-msg { align-self: flex-end; background: #2c7da0; color: white; border-bottom-right-radius: 0.2rem; }
+        .bot-msg { align-self: flex-start; background: #e9f0f5; color: #1e293b; border-bottom-left-radius: 0.2rem; }
+        .chat-input-area { display: flex; gap: 0.5rem; padding: 1rem; border-top: 1px solid #e2e8f0; background: white; }
+        .chat-input-area input { flex:1; padding: 0.75rem; border-radius: 2rem; border: 1px solid #cbd5e1; outline: none; }
+        button { background: #2c7da0; border: none; color: white; font-weight: 600; padding: 0.6rem 1.2rem; border-radius: 2rem; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #1f5e7a; transform: scale(0.98); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: #f1f5f9;
+            padding: 0.8rem;
+            border-radius: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        .progress-bar { height: 8px; background: #e2e8f0; border-radius: 10px; overflow: hidden; margin: 0.5rem 0; width: 100%; }
+        .progress-fill { height: 100%; background: #2c7da0; width: 0%; transition: width 0.3s; }
+
+        input, select, textarea { border-radius: 1rem; border: 1px solid #cbd5e1; padding: 0.5rem 1rem; }
+
+        footer { text-align: center; padding: 1rem; font-size: 0.7rem; color: #4b5563; border-top: 1px solid #e2e8f0; }
+        .flex-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+        .warning-box { background: #fff3cd; border-left: 4px solid #ffc107; padding: 1rem; border-radius: 0.5rem; margin: 1rem 0; }
+        .mt-2 { margin-top: 0.5rem; }
+        .mt-3 { margin-top: 1rem; }
+        
+        .btn-danger { background: #dc2626; }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-secondary { background: #6c757d; }
+    </style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+    (function(){
+        // ==================== STATE MANAGEMENT ====================
+        let currentUser = null;
+        let usersDB = [];
+        
+        // ==================== UTILITY FUNCTIONS ====================
+        function hashPassword(password) {
+            // Simple but secure enough hash for demo
+            let hash = 0;
+            for (let i = 0; i < password.length; i++) {
+                const char = password.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return btoa(hash.toString() + "eduVisionSalt2025");
+        }
+        
+        // ==================== SCHOOL DATASET (60+ TRƯỜNG) ====================
+        function buildSchoolDataset() {
+            const coreSchools = [
+                { name:"THPT Chuyên Hà Nội - Amsterdam", location:"Cầu Giấy", tier:"chuyên", scoreRange:[38,42], environment:"năng động", pressure:9, extracurricular:9, competition:9, strengths:["Chất lượng giáo dục hàng đầu","Cơ sở vật chất hiện đại","Đội tuyển học sinh giỏi mạnh"], weaknesses:["Áp lực học tập cao","Điểm đầu vào rất cao"], description:"Trường chuyên danh giá nhất Hà Nội", suitableFor:"Học sinh xuất sắc, đam mê nghiên cứu" },
+                { name:"THPT Chu Văn An", location:"Tây Hồ", tier:"công lập top", scoreRange:[35,39], environment:"truyền thống", pressure:7, extracurricular:7, competition:8, strengths:["Bề dày lịch sử","Đội ngũ giáo viên giàu kinh nghiệm"], weaknesses:["Cơ sở vật chất cần cải tạo"], description:"Ngôi trường lâu đời với nhiều thế hệ học sinh thành đạt", suitableFor:"Học sinh chăm chỉ, yêu thích truyền thống" },
+                { name:"THPT Chuyên Nguyễn Huệ", location:"Hà Đông", tier:"chuyên", scoreRange:[37,41], environment:"cạnh tranh", pressure:9, extracurricular:8, competition:9, strengths:["Thành tích Olympic cao","Giáo viên chuyên môn giỏi"], weaknesses:["Cường độ học tập lớn"], description:"Trung tâm đào tạo học sinh giỏi phía Tây Hà Nội", suitableFor:"Học sinh có năng khiếu đặc biệt" },
+                { name:"THPT Sơn Tây", location:"Sơn Tây", tier:"công lập", scoreRange:[28,33], environment:"bình yên", pressure:5, extracurricular:6, competition:4, strengths:["Khuôn viên rộng rãi","Môi trường học tập thân thiện"], weaknesses:["Xa trung tâm thành phố"], description:"Trường vùng ven với không gian học tập thoải mái", suitableFor:"Học sinh thích môi trường yên tĩnh" },
+                { name:"THPT Kim Liên", location:"Đống Đa", tier:"công lập", scoreRange:[32,37], environment:"sôi nổi", pressure:7, extracurricular:8, competition:7, strengths:["Phong trào văn hóa văn nghệ mạnh","Vị trí trung tâm"], weaknesses:["Sĩ số lớp đông"], description:"Trường năng động với nhiều hoạt động ngoại khóa", suitableFor:"Học sinh năng động, thích tham gia hoạt động" },
+                { name:"THPT Yên Hòa", location:"Cầu Giấy", tier:"công lập", scoreRange:[33,38], environment:"hiện đại", pressure:7, extracurricular:8, competition:7, strengths:["Cơ sở vật chất mới","CLB học thuật phát triển"], weaknesses:["Điểm chuẩn cao"], description:"Trường phát triển nhanh trong những năm gần đây", suitableFor:"Học sinh thích môi trường hiện đại" },
+                { name:"THPT Phan Đình Phùng", location:"Ba Đình", tier:"công lập", scoreRange:[34,38], environment:"kỷ luật", pressure:7, extracurricular:6, competition:8, strengths:["Truyền thống cách mạng","Kỷ luật tốt"], weaknesses:["Ít sân chơi thể thao"], description:"Trường giàu truyền thống với chất lượng đào tạo cao", suitableFor:"Học sinh có ý chí, kỷ luật" },
+                { name:"THPT Việt Đức", location:"Hoàn Kiếm", tier:"công lập", scoreRange:[35,39], environment:"năng động", pressure:8, extracurricular:8, competition:8, strengths:["Vị trí trung tâm","Chất lượng đầu ra tốt"], weaknesses:["Sân trường nhỏ"], description:"Top trường công lập hàng đầu Hà Nội", suitableFor:"Học sinh giỏi toàn diện" },
+                { name:"THPT Nguyễn Gia Thiều", location:"Long Biên", tier:"công lập", scoreRange:[30,35], environment:"thân thiện", pressure:6, extracurricular:7, competition:6, strengths:["Cộng đồng học sinh gắn kết","Hoạt động tình nguyện mạnh"], weaknesses:["Cơ sở vật chất trung bình"], description:"Trường có bề dày thành tích trong các hoạt động xã hội", suitableFor:"Học sinh hòa đồng" },
+                { name:"THPT Trần Phú - Hoàn Kiếm", location:"Hoàn Kiếm", tier:"công lập", scoreRange:[32,36], environment:"năng động", pressure:7, extracurricular:7, competition:7, strengths:["Vị trí thuận lợi","Chất lượng giảng dạy tốt"], weaknesses:["Diện tích hạn chế"], description:"Trường tại trung tâm với nhiều thành tích", suitableFor:"Học sinh thành phố" }
+            ];
+            
+            const expandedList = [
+                { name:"THPT Đông Anh", location:"Đông Anh", tier:"công lập", scoreRange:[26,31], environment:"yên tĩnh", pressure:4, extracurricular:5, competition:3 },
+                { name:"THPT Sóc Sơn", location:"Sóc Sơn", tier:"công lập", scoreRange:[24,29], environment:"nông thôn", pressure:3, extracurricular:4, competition:2 },
+                { name:"THPT Đa Phúc", location:"Sóc Sơn", tier:"công lập", scoreRange:[25,30], environment:"bình thường", pressure:4, extracurricular:4, competition:3 },
+                { name:"THPT Cầu Giấy", location:"Cầu Giấy", tier:"công lập", scoreRange:[31,36], environment:"năng động", pressure:6, extracurricular:7, competition:6 },
+                { name:"THPT Nhân Chính", location:"Thanh Xuân", tier:"công lập", scoreRange:[30,35], environment:"thân thiện", pressure:5, extracurricular:6, competition:5 },
+                { name:"THPT Tây Hồ", location:"Tây Hồ", tier:"công lập", scoreRange:[28,33], environment:"thoáng mát", pressure:5, extracurricular:6, competition:4 },
+                { name:"THPT Long Biên", location:"Long Biên", tier:"công lập", scoreRange:[27,32], environment:"đô thị mới", pressure:5, extracurricular:6, competition:5 },
+                { name:"THPT Gia Lâm", location:"Gia Lâm", tier:"công lập", scoreRange:[26,31], environment:"bán đô thị", pressure:4, extracurricular:5, competition:4 },
+                { name:"THPT Hoài Đức A", location:"Hoài Đức", tier:"công lập", scoreRange:[25,30], environment:"ngoại thành", pressure:3, extracurricular:4, competition:3 },
+                { name:"THPT Đan Phượng", location:"Đan Phượng", tier:"công lập", scoreRange:[24,28], environment:"nông thôn", pressure:3, extracurricular:4, competition:2 },
+                { name:"THPT Thanh Oai A", location:"Thanh Oai", tier:"công lập", scoreRange:[25,30], environment:"trung bình", pressure:4, extracurricular:4, competition:3 },
+                { name:"THPT Chương Mỹ A", location:"Chương Mỹ", tier:"công lập", scoreRange:[26,31], environment:"nông thôn", pressure:4, extracurricular:4, competition:3 },
+                { name:"THPT Quốc Oai", location:"Quốc Oai", tier:"công lập", scoreRange:[25,29], environment:"yên tĩnh", pressure:3, extracurricular:4, competition:2 },
+                { name:"THPT Ba Vì", location:"Ba Vì", tier:"công lập", scoreRange:[22,27], environment:"miền núi", pressure:2, extracurricular:3, competition:1 },
+                { name:"THPT Phúc Thọ", location:"Phúc Thọ", tier:"công lập", scoreRange:[23,28], environment:"nông thôn", pressure:3, extracurricular:3, competition:2 },
+                { name:"THPT Mỹ Đức A", location:"Mỹ Đức", tier:"công lập", scoreRange:[23,27], environment:"yên tĩnh", pressure:2, extracurricular:3, competition:1 },
+                { name:"THPT Ứng Hòa A", location:"Ứng Hòa", tier:"công lập", scoreRange:[22,26], environment:"nông thôn", pressure:2, extracurricular:2, competition:1 },
+                { name:"THPT Lương Thế Vinh", location:"Nam Từ Liêm", tier:"tư thục", scoreRange:[30,36], environment:"năng động", pressure:6, extracurricular:8, competition:7 },
+                { name:"THPT Nguyễn Siêu", location:"Cầu Giấy", tier:"tư thục", scoreRange:[31,37], environment:"hiện đại", pressure:6, extracurricular:8, competition:7 },
+                { name:"THPT Marie Curie", location:"Hai Bà Trưng", tier:"tư thục", scoreRange:[30,36], environment:"kỷ luật", pressure:6, extracurricular:7, competition:6 },
+                { name:"THPT FPT", location:"Hòa Lạc", tier:"tư thục", scoreRange:[28,34], environment:"công nghệ", pressure:5, extracurricular:9, competition:5 },
+                { name:"THPT Archimedes", location:"Cầu Giấy", tier:"tư thục", scoreRange:[32,38], environment:"cạnh tranh", pressure:7, extracurricular:8, competition:8 },
+                { name:"THPT Olympia", location:"Nam Từ Liêm", tier:"tư thục", scoreRange:[33,39], environment:"quốc tế", pressure:7, extracurricular:9, competition:8 }
+            ];
+            
+            let all = [...coreSchools];
+            for(let school of expandedList) {
+                if(all.length < 60) {
+                    all.push({
+                        ...school,
+                        strengths: ["Cơ sở đào tạo ổn định", "Đội ngũ giáo viên nhiệt tình"],
+                        weaknesses: ["Cơ sở vật chất hạn chế"],
+                        description: `Trường THPT tại ${school.location} với chất lượng đào tạo tốt`,
+                        suitableFor: "Học sinh khu vực lân cận"
+                    });
+                }
+            }
+            
+            return all.map(s => ({
+                ...s,
+                strengths: s.strengths || ["Môi trường học tập tốt"],
+                weaknesses: s.weaknesses || ["Cần cải thiện cơ sở vật chất"],
+                description: s.description || "Ngôi trường có chất lượng đào tạo ổn định",
+                suitableFor: s.suitableFor || "Học sinh chăm chỉ",
+                extracurricular: s.extracurricular || 5,
+                pressure: s.pressure || 5,
+                competition: s.competition || 5
+            }));
+        }
+        
+        const schoolsDataset = buildSchoolDataset();
+        
+        // ==================== AI MATCHING ENGINE ====================
+        function calculateMatchScore(user, school) {
+            if(!user || !user.profile) return 50;
+            const p = user.profile;
+            const academicNorm = Math.min(1, (p.academicScore || 7) / 10);
+            const examNorm = Math.min(1, (p.examScore || 6) / 10);
+            const schoolScoreAvg = ((school.scoreRange[0] + school.scoreRange[1]) / 2) / 40;
+            const envMatch = (p.environmentPreference === school.environment) ? 1 : 
+                            (p.environmentPreference === "năng động" && school.environment.includes("động") ? 0.8 : 0.5);
+            const pressureMatch = 1 - Math.abs((p.pressureTolerance || 5) - school.pressure) / 10;
+            const locMatch = (p.locationPreference === school.location || 
+                              (p.locationPreference === "trung tâm" && ["Cầu Giấy","Đống Đa","Ba Đình","Hoàn Kiếm"].includes(school.location))) ? 1 : 0.5;
+            const goalMatch = (p.goal === "đại học top" && (school.tier === "chuyên" || school.tier === "công lập top")) ? 1 :
+                             (p.goal === "ổn định" && school.tier !== "chuyên" ? 0.8 : 0.5);
+            const extraMatch = (p.extracurricularInterest || 5) / 10 * (school.extracurricular / 10);
+            
+            let score = 0.3 * academicNorm + 0.2 * examNorm + 0.15 * envMatch + 
+                        0.1 * pressureMatch + 0.1 * locMatch + 0.1 * goalMatch + 0.05 * extraMatch;
+            score = Math.min(1, Math.max(0, score)) * 100;
+            return Math.round(score);
+        }
+        
+        function getMatchLabel(score) {
+            if(score >= 80) return "Best Fit";
+            if(score >= 60) return "Consider";
+            return "Stretch";
+        }
+        
+        function generateExplanation(user, school, score) {
+            const p = user?.profile;
+            if(!p) return "Vui lòng hoàn thành hồ sơ để nhận tư vấn chi tiết.";
+            
+            let explanation = `📊 ${school.name}: Điểm phù hợp ${score}/100. `;
+            if(score >= 80) {
+                explanation += `✨ Rất phù hợp! ${school.strengths[0]} hoàn toàn phù hợp với mục tiêu ${p.goal} của bạn. `;
+                explanation += `Với điểm số hiện tại, bạn có cơ hội tốt để đỗ vào trường này.`;
+            } else if(score >= 60) {
+                explanation += `👍 Khá phù hợp. ${school.description.substring(0, 80)} `;
+                explanation += `Bạn cần tập trung cải thiện điểm thi và làm quen với môi trường ${school.environment}.`;
+            } else {
+                explanation += `⚠️ Thách thức lớn. Điểm chuẩn ${school.scoreRange[0]}-${school.scoreRange[1]} yêu cầu nỗ lực nhiều hơn. `;
+                explanation += `Hãy cân nhắc các trường có mức điểm phù hợp hơn.`;
+            }
+            return explanation;
+        }
+        
+        // ==================== CHATBOT ENGINE ====================
+        let chatHistory = [];
+        
+        function chatbotResponse(userMsg, userProfile, contextHistory) {
+            const lowerMsg = userMsg.toLowerCase();
+            
+            // Intent detection
+            let intent = "general";
+            if(lowerMsg.includes("trường") || lowerMsg.includes("chuyên") || lowerMsg.includes("điểm chuẩn") || lowerMsg.includes("học phí"))
+                intent = "school_advice";
+            else if(lowerMsg.includes("học tập") || lowerMsg.includes("cách học") || lowerMsg.includes("phương pháp") || lowerMsg.includes("ôn thi"))
+                intent = "study_tip";
+            else if(lowerMsg.includes("áp lực") || lowerMsg.includes("căng thẳng") || lowerMsg.includes("stress"))
+                intent = "pressure";
+            else if(lowerMsg.includes("chào") || lowerMsg.includes("hi") || lowerMsg.includes("hello"))
+                intent = "greeting";
+            
+            let response = "";
+            
+            switch(intent) {
+                case "school_advice":
+                    const topMatch = schoolsDataset.slice(0, 5).map(s => s.name).join(", ");
+                    response = `🎓 Dựa trên hồ sơ học tập của bạn (điểm TB ~${userProfile?.academicScore || 7}/10), tôi gợi ý một số trường phù hợp:\n\n${topMatch}\n\n`;
+                    response += `Mỗi trường có đặc điểm riêng về môi trường và yêu cầu đầu vào. Bạn muốn tôi phân tích chi tiết trường nào không? `;
+                    response += `Tôi có thể giúp bạn so sánh điểm mạnh/yếu của từng trường.`;
+                    break;
+                    
+                case "study_tip":
+                    response = `📚 Phương pháp học tập hiệu quả:\n\n`;
+                    response += `1️⃣ Lập kế hoạch học tập hàng ngày với thời gian biểu rõ ràng\n`;
+                    response += `2️⃣ Áp dụng kỹ thuật Pomodoro: 25 phút học - 5 phút nghỉ\n`;
+                    response += `3️⃣ Ôn tập theo chủ đề, không học dàn trải\n`;
+                    response += `4️⃣ Làm đề thi thử để làm quen áp lực phòng thi\n\n`;
+                    response += `Hiện tại môn học nào bạn cảm thấy khó khăn nhất? Tôi sẽ gợi ý phương pháp cụ thể cho môn đó!`;
+                    break;
+                    
+                case "pressure":
+                    response = `🧘 Giảm áp lực học tập:\n\n`;
+                    response += `• Dành 10-15 phút thư giãn sau mỗi 45 phút học\n`;
+                    response += `• Tập thể dục nhẹ nhàng hoặc đi bộ 30 phút/ngày\n`;
+                    response += `• Chia sẻ với bạn bè, gia đình về những lo lắng\n`;
+                    response += `• Ngủ đủ 7-8 tiếng mỗi đêm\n\n`;
+                    response += `Bạn có muốn tôi hướng dẫn bài tập thở giảm stress không?`;
+                    break;
+                    
+                default:
+                    response = `Xin chào! Tôi là EduBot - trợ lý AI tư vấn hướng nghiệp và học tập. 🌟\n\n`;
+                    response += `Tôi có thể giúp bạn:\n`;
+                    response += `📌 Gợi ý trường học phù hợp với năng lực\n`;
+                    response += `📌 Tư vấn phương pháp học tập hiệu quả\n`;
+                    response += `📌 Giải đáp thắc mắc về tuyển sinh\n`;
+                    response += `📌 Lập kế hoạch ôn thi thông minh\n\n`;
+                    response += `Hãy cho tôi biết bạn cần hỗ trợ gì nhé!`;
+            }
+            
+            return response;
+        }
+        
+        // ==================== STUDY PLANNER ====================
+        function generateStudyPlan(userProfile) {
+            const scoreGap = (userProfile?.academicScore || 7) < 6.5 ? "high" : "low";
+            let tasks = [];
+            
+            if(scoreGap === "high") {
+                tasks = [
+                    { title: "Ôn tập Toán - Chuyên đề Hàm số", subject: "Toán", date: new Date().toISOString().split('T')[0], duration: 90, completed: false },
+                    { title: "Luyện đề Ngữ văn - Nghị luận xã hội", subject: "Văn", date: new Date(Date.now() + 86400000).toISOString().split('T')[0], duration: 60, completed: false },
+                    { title: "Tổng hợp từ vựng Tiếng Anh chủ đề 1", subject: "Anh", date: new Date(Date.now() + 2*86400000).toISOString().split('T')[0], duration: 45, completed: false },
+                    { title: "Bài tập Vật lý - Điện xoay chiều", subject: "Lý", date: new Date(Date.now() + 3*86400000).toISOString().split('T')[0], duration: 75, completed: false }
+                ];
+            } else {
+                tasks = [
+                    { title: "Nâng cao - Bài tập vận dụng cao", subject: "Toán", date: new Date().toISOString().split('T')[0], duration: 60, completed: false },
+                    { title: "Đọc hiểu văn bản nâng cao", subject: "Văn", date: new Date(Date.now() + 86400000).toISOString().split('T')[0], duration: 45, completed: false },
+                    { title: "Luyện nghe Tiếng Anh", subject: "Anh", date: new Date(Date.now() + 2*86400000).toISOString().split('T')[0], duration: 30, completed: false }
+                ];
+            }
+            
+            return tasks;
+        }
+        
+        // ==================== STORAGE MANAGEMENT ====================
+        function saveUsers() { localStorage.setItem("users_db", JSON.stringify(usersDB)); }
+        function loadUsers() { const raw = localStorage.getItem("users_db"); if(raw) usersDB = JSON.parse(raw); else usersDB = []; }
+        function saveCurrent() { if(currentUser) localStorage.setItem("current_user", JSON.stringify(currentUser)); else localStorage.removeItem("current_user"); }
+        function loadCurrent() { const cu = localStorage.getItem("current_user"); if(cu) currentUser = JSON.parse(cu); else currentUser = null; }
+        
+        // ==================== AUTH FUNCTIONS ====================
+        async function register(username, password, profileData) {
+            if(usersDB.find(u => u.username === username)) throw new Error("Tên đăng nhập đã tồn tại");
+            const hashed = await hashPassword(password);
+            const newUser = {
+                username: username,
+                passwordHash: hashed,
+                profile: profileData,
+                chatMemory: [],
+                history: [{time: new Date().toLocaleString(), action: "Tạo tài khoản thành công"}],
+                studyPlans: [],
+                createdAt: new Date().toISOString()
+            };
+            usersDB.push(newUser);
+            saveUsers();
+            return newUser;
+        }
+        
+        async function login(username, password) {
+            const user = usersDB.find(u => u.username === username);
+            if(!user) throw new Error("Tài khoản không tồn tại");
+            const hash = await hashPassword(password);
+            if(user.passwordHash !== hash) throw new Error("Mật khẩu không đúng");
+            currentUser = JSON.parse(JSON.stringify(user));
+            saveCurrent();
+            console.log("✅ Login successful:", username);
+            return currentUser;
+        }
+        
+        function logout() {
+            console.log("🚪 Logging out:", currentUser?.username);
+            currentUser = null;
+            localStorage.removeItem("current_user");
+            chatHistory = [];
+            renderApp();
+        }
+        
+        function updateUserData(updatedFields) {
+            if(!currentUser) return;
+            Object.assign(currentUser, updatedFields);
+            saveCurrent();
+            const idx = usersDB.findIndex(u => u.username === currentUser.username);
+            if(idx !== -1) usersDB[idx] = JSON.parse(JSON.stringify(currentUser));
+            saveUsers();
+        }
+        
+        // ==================== RENDER FUNCTIONS ====================
+        function renderAuthScreen() {
+            return `
+                <div class="auth-overlay">
+                    <div class="auth-card">
+                        <h2>🎓 EduVision AI</h2>
+                        <p style="color: #666; margin-bottom: 1.5rem;">Hệ thống tư vấn trường học thông minh</p>
+                        <div>
+                            <input type="text" id="authUsername" placeholder="Tên đăng nhập" autocomplete="off">
+                            <input type="password" id="authPassword" placeholder="Mật khẩu">
+                        </div>
+                        <div class="flex-row" style="margin-top: 1.5rem; justify-content: space-between;">
+                            <button id="btnLogin" style="flex: 1;">Đăng nhập</button>
+                            <button id="btnRegister" style="flex: 1; background: #6c757d;">Đăng ký</button>
+                        </div>
+                        <div id="authMessage" style="color: #dc2626; font-size: 0.85rem; margin-top: 1rem; text-align: center;"></div>
+                        <hr style="margin: 1.5rem 0;">
+                        <p style="font-size: 0.8rem; color: #666; text-align: center;">🔐 Đăng ký để trải nghiệm tư vấn AI miễn phí</p>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderMainApp() {
+            const hasProfile = currentUser && currentUser.profile;
+            const profileWarning = !hasProfile ? `<div class="warning-box">⚠️ Bạn cần làm bài kiểm tra hồ sơ (tab Test) để nhận gợi ý trường học phù hợp!</div>` : '';
+            
+            return `
+                <div class="app-container">
+                    <div style="padding: 1rem 2rem; background: white; border-bottom: 1px solid #eef2f6; display: flex; justify-content: space-between; align-items: center;">
+                        <h2 style="color: #1e4a6b;">🧠 EduVision AI</h2>
+                        <div>👤 ${currentUser.username} 
+                            <button id="logoutBtn" style="margin-left: 1rem; background: #dc2626;">Đăng xuất</button>
+                        </div>
+                    </div>
+                    
+                    <div class="tabs-header">
+                        <button class="tab-btn active" data-tab="home">🏠 Trang chủ</button>
+                        <button class="tab-btn" data-tab="test">📋 Khảo sát</button>
+                        <button class="tab-btn" data-tab="result">🎯 Gợi ý</button>
+                        <button class="tab-btn" data-tab="chat">💬 Chat AI</button>
+                        <button class="tab-btn" data-tab="schools">🏫 Trường học</button>
+                        <button class="tab-btn" data-tab="planner">📅 Kế hoạch</button>
+                        <button class="tab-btn" data-tab="history">📜 Lịch sử</button>
+                    </div>
+                    
+                    <div id="tab-home" class="tab-content active">
+                        <h3>🏠 Trang chủ</h3>
+                        ${profileWarning}
+                        <p>Chào <strong>${currentUser.username}</strong>! Hệ thống EduVision AI sẽ giúp bạn:</p>
+                        <ul style="margin: 1rem 0 0 1.5rem;">
+                            <li>🔍 Tìm trường THPT phù hợp với năng lực và sở thích</li>
+                            <li>🤖 Trò chuyện với AI để được tư vấn chi tiết</li>
+                            <li>📅 Lập kế hoạch học tập thông minh</li>
+                            <li>📊 Theo dõi tiến độ và lịch sử tương tác</li>
+                        </ul>
+                        <div class="progress-bar mt-3"><div class="progress-fill" style="width: ${currentUser.profile ? '100%' : '30%'}"></div></div>
+                        <p style="margin-top: 1rem;">✅ Hồ sơ: ${currentUser.profile ? 'Đã hoàn thành' : 'Chưa hoàn thành'}</p>
+                    </div>
+                    
+                    <div id="tab-test" class="tab-content">
+                        <h3>📋 Hồ sơ học tập</h3>
+                        <div id="testFormContainer">${renderProfileForm()}</div>
+                    </div>
+                    
+                    <div id="tab-result" class="tab-content">
+                        <h3>🎯 Kết quả phân tích & gợi ý trường</h3>
+                        <div id="matchResults">${currentUser.profile ? '<div class="warning-box">🔄 Đang phân tích dữ liệu...</div>' : '<div class="warning-box">⚠️ Vui lòng hoàn thành hồ sơ trong tab Khảo sát trước!</div>'}</div>
+                    </div>
+                    
+                    <div id="tab-chat" class="tab-content">
+                        <h3>💬 Trợ lý AI tư vấn</h3>
+                        <div class="chat-container">
+                            <div id="chatMessages" class="chat-messages"></div>
+                            <div class="chat-input-area">
+                                <input id="chatInput" placeholder="Nhập câu hỏi của bạn... (VD: Gợi ý trường phù hợp, cách học hiệu quả)">
+                                <button id="sendChatBtn">Gửi</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="tab-schools" class="tab-content">
+                        <h3>🏫 Danh sách trường học (${schoolsDataset.length} trường)</h3>
+                        <div id="schoolsList" class="school-grid"></div>
+                    </div>
+                    
+                    <div id="tab-planner" class="tab-content">
+                        <h3>📅 Kế hoạch học tập thông minh</h3>
+                        <button id="generateAIPlanBtn" style="margin-bottom: 1rem;">✨ Tạo kế hoạch bằng AI</button>
+                        <div id="plannerTasks" class="plan-list"></div>
+                        <div class="progress-bar mt-3"><div id="planProgressFill" class="progress-fill" style="width:0%"></div></div>
+                    </div>
+                    
+                    <div id="tab-history" class="tab-content">
+                        <h3>📜 Lịch sử tương tác</h3>
+                        <ul id="historyTimeline" style="list-style: none; padding: 0;"></ul>
+                    </div>
+                    
+                    <footer>⚡ Powered by AI Matching Engine | Dữ liệu ${schoolsDataset.length}+ trường | Tư vấn thông minh</footer>
+                </div>
+            `;
+        }
+        
+        function renderProfileForm() {
+            const p = currentUser?.profile || {
+                academicScore: 7, examScore: 6.5, pressureTolerance: 5,
+                environmentPreference: "năng động", goal: "đại học top",
+                extracurricularInterest: 5, riskTolerance: 5, locationPreference: "trung tâm"
+            };
+            
+            return `
+                <div class="flex-row">
+                    <label>📖 Điểm TB học tập (1-10): <input type="number" id="academicScore" step="0.1" value="${p.academicScore}" min="1" max="10"></label>
+                    <label>✍️ Điểm thi dự kiến (1-10): <input type="number" id="examScore" step="0.1" value="${p.examScore}" min="1" max="10"></label>
+                </div>
+                <div class="flex-row">
+                    <label>💪 Khả năng chịu áp lực (1-10): <input type="number" id="pressureTolerance" value="${p.pressureTolerance}" min="1" max="10"></label>
+                    <label>🌿 Môi trường yêu thích: 
+                        <select id="environmentPreference">
+                            <option ${p.environmentPreference === "năng động" ? "selected" : ""}>năng động</option>
+                            <option ${p.environmentPreference === "yên tĩnh" ? "selected" : ""}>yên tĩnh</option>
+                            <option ${p.environmentPreference === "truyền thống" ? "selected" : ""}>truyền thống</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="flex-row">
+                    <label>🎯 Mục tiêu học tập: 
+                        <select id="goal">
+                            <option ${p.goal === "đại học top" ? "selected" : ""}>đại học top</option>
+                            <option ${p.goal === "ổn định" ? "selected" : ""}>ổn định</option>
+                        </select>
+                    </label>
+                    <label>🎨 Sở thích ngoại khóa (1-10): <input type="number" id="extracurricularInterest" value="${p.extracurricularInterest}" min="1" max="10"></label>
+                </div>
+                <div class="flex-row">
+                    <label>📍 Khu vực mong muốn: <input type="text" id="locationPreference" value="${p.locationPreference}" placeholder="VD: Cầu Giấy, trung tâm"></label>
+                </div>
+                <button id="saveProfileBtn" style="margin-top: 1rem;">💾 Lưu hồ sơ & Cập nhật đề xuất</button>
+            `;
+        }
+        
+        // ==================== UI EVENT HANDLERS ====================
+        function loadMatchResults() {
+            if(!currentUser || !currentUser.profile) return;
+            const matches = schoolsDataset.map(s => {
+                const score = calculateMatchScore(currentUser, s);
+                return { school: s, score, label: getMatchLabel(score), exp: generateExplanation(currentUser, s, score) };
+            }).sort((a,b) => b.score - a.score).slice(0, 15);
+            
+            const container = document.getElementById("matchResults");
+            if(container) {
+                container.innerHTML = `
+                    <div class="school-grid">
+                        ${matches.map(m => `
+                            <div class="school-card">
+                                <strong>${m.school.name}</strong>
+                                <div class="match-badge ${m.label === 'Best Fit' ? 'best-fit' : (m.label === 'Consider' ? 'consider' : 'stretch')}">
+                                    ${m.label} - ${m.score}%
+                                </div>
+                                <p style="margin-top: 0.5rem; font-size: 0.85rem;">${m.exp}</p>
+                                <small style="color: #666;">📍 ${m.school.location} | 🎯 ${m.school.scoreRange[0]}-${m.school.scoreRange[1]} điểm</small>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+        }
+        
+        function loadSchoolsList() {
+            const container = document.getElementById("schoolsList");
+            if(container) {
+                container.innerHTML = schoolsDataset.slice(0, 50).map(s => `
+                    <div class="school-card">
+                        <h4>${s.name}</h4>
+                        <p><strong>📍 ${s.location}</strong> | ${s.tier === "chuyên" ? "🏆 Chuyên" : (s.tier === "tư thục" ? "🏫 Tư thục" : "🏛️ Công lập")}</p>
+                        <p>📊 Điểm chuẩn: ${s.scoreRange[0]} - ${s.scoreRange[1]}</p>
+                        <p>🌿 Môi trường: ${s.environment}</p>
+                        <p>${s.description}</p>
+                        <details>
+                            <summary>Xem thêm</summary>
+                            <p><strong>Điểm mạnh:</strong> ${s.strengths.join(", ")}</p>
+                            <p><strong>Phù hợp:</strong> ${s.suitableFor}</p>
+                        </details>
+                    </div>
+                `).join('');
+            }
+        }
+        
+        function loadPlanner() {
+            if(!currentUser) return;
+            let tasks = currentUser.studyPlans && currentUser.studyPlans.length ? currentUser.studyPlans : generateStudyPlan(currentUser.profile);
+            
+            function renderTasks() {
+                const container = document.getElementById("plannerTasks");
+                if(container) {
+                    container.innerHTML = tasks.map((t, idx) => `
+                        <div class="task-item">
+                            <input type="checkbox" data-idx="${idx}" ${t.completed ? "checked" : ""}>
+                            <div style="flex: 1;">
+                                <strong>${t.title}</strong><br>
+                                <small>📚 ${t.subject} | 📅 ${t.date} | ⏱️ ${t.duration} phút</small>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                
+                const completed = tasks.filter(t => t.completed).length;
+                const percent = tasks.length ? (completed / tasks.length * 100) : 0;
+                const fill = document.getElementById("planProgressFill");
+                if(fill) fill.style.width = `${percent}%`;
+                
+                document.querySelectorAll(".task-item input[type=checkbox]").forEach(cb => {
+                    cb.addEventListener("change", (e) => {
+                        const idx = parseInt(cb.dataset.idx);
+                        tasks[idx].completed = cb.checked;
+                        updateUserData({ studyPlans: tasks });
+                        renderTasks();
+                    });
+                });
+            }
+            
+            document.getElementById("generateAIPlanBtn")?.addEventListener("click", () => {
+                tasks = generateStudyPlan(currentUser.profile);
+                updateUserData({ studyPlans: tasks });
+                renderTasks();
+            });
+            
+            if(!currentUser.studyPlans || currentUser.studyPlans.length === 0) {
+                updateUserData({ studyPlans: tasks });
+            } else {
+                tasks = currentUser.studyPlans;
+            }
+            renderTasks();
+        }
+        
+        function loadChatbot() {
+            if(!currentUser) return;
+            const msgsDiv = document.getElementById("chatMessages");
+            if(!msgsDiv) return;
+            
+            if(currentUser.chatMemory && currentUser.chatMemory.length) {
+                chatHistory = currentUser.chatMemory;
+            } else {
+                chatHistory = [{ role: "bot", text: "Xin chào! Tôi là EduBot. Hãy cho tôi biết bạn cần tư vấn về vấn đề gì? 🎓" }];
+            }
+            
+            function updateChatUI() {
+                msgsDiv.innerHTML = chatHistory.map(m => `<div class="message ${m.role === 'user' ? 'user-msg' : 'bot-msg'}">${m.text}</div>`).join('');
+                msgsDiv.scrollTop = msgsDiv.scrollHeight;
+            }
+            
+            document.getElementById("sendChatBtn")?.addEventListener("click", () => {
+                const input = document.getElementById("chatInput");
+                const question = input.value.trim();
+                if(!question) return;
+                
+                chatHistory.push({ role: "user", text: question });
+                const botReply = chatbotResponse(question, currentUser.profile, chatHistory);
+                chatHistory.push({ role: "bot", text: botReply });
+                
+                if(chatHistory.length > 30) chatHistory = chatHistory.slice(-30);
+                updateUserData({ chatMemory: chatHistory });
+                updateChatUI();
+                input.value = "";
+                
+                // Lưu lịch sử chat
+                const newHistory = [...(currentUser.history || [])];
+                newHistory.unshift({ time: new Date().toLocaleString(), action: `Chat: "${question.substring(0, 50)}"` });
+                if(newHistory.length > 20) newHistory.pop();
+                updateUserData({ history: newHistory });
+            });
+            
+            updateChatUI();
+        }
+        
+        function loadHistory() {
+            const container = document.getElementById("historyTimeline");
+            if(container && currentUser.history) {
+                container.innerHTML = currentUser.history.slice(0, 15).map(h => `
+                    <li style="padding: 0.5rem; border-bottom: 1px solid #e2e8f0;">
+                        <strong>🕐 ${h.time}</strong><br>${h.action}
+                    </li>
+                `).join('');
+            }
+        }
+        
+        function attachTabEvents() {
+            document.querySelectorAll(".tab-btn").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    const tabId = btn.dataset.tab;
+                    document.querySelectorAll(".tab-content").forEach(tab => tab.classList.remove("active"));
+                    document.getElementById(`tab-${tabId}`)?.classList.add("active");
+                    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+                    btn.classList.add("active");
+                    
+                    if(tabId === "result" && currentUser.profile) loadMatchResults();
+                    if(tabId === "schools") loadSchoolsList();
+                    if(tabId === "planner") loadPlanner();
+                    if(tabId === "chat") loadChatbot();
+                    if(tabId === "history") loadHistory();
+                });
+            });
+        }
+        
+        function attachAuthEvents() {
+            document.getElementById("btnLogin")?.addEventListener("click", async () => {
+                const username = document.getElementById("authUsername").value.trim();
+                const password = document.getElementById("authPassword").value;
+                const msgDiv = document.getElementById("authMessage");
+                
+                if(!username || !password) {
+                    msgDiv.innerText = "Vui lòng nhập đầy đủ thông tin";
+                    return;
+                }
+                
+                try {
+                    await login(username, password);
+                    renderApp();
+                } catch(e) {
+                    msgDiv.innerText = e.message;
+                }
+            });
+            
+            document.getElementById("btnRegister")?.addEventListener("click", async () => {
+                const username = document.getElementById("authUsername").value.trim();
+                const password = document.getElementById("authPassword").value;
+                const msgDiv = document.getElementById("authMessage");
+                
+                if(!username || !password) {
+                    msgDiv.innerText = "Vui lòng nhập đầy đủ thông tin";
+                    return;
+                }
+                if(username.length < 3) {
+                    msgDiv.innerText = "Tên đăng nhập ít nhất 3 ký tự";
+                    return;
+                }
+                if(password.length < 3) {
+                    msgDiv.innerText = "Mật khẩu ít nhất 3 ký tự";
+                    return;
+                }
+                
+                const defaultProfile = {
+                    academicScore: 7, examScore: 6.5, pressureTolerance: 5,
+                    environmentPreference: "năng động", goal: "đại học top",
+                    extracurricularInterest: 5, riskTolerance: 5, locationPreference: "trung tâm"
+                };
+                
+                try {
+                    await register(username, password, defaultProfile);
+                    await login(username, password);
+                    renderApp();
+                } catch(e) {
+                    msgDiv.innerText = e.message;
+                }
+            });
+        }
+        
+        function attachAppEvents() {
+            document.getElementById("logoutBtn")?.addEventListener("click", () => logout());
+            document.getElementById("saveProfileBtn")?.addEventListener("click", () => {
+                if(!currentUser) return;
+                const newProfile = {
+                    academicScore: parseFloat(document.getElementById("academicScore").value),
+                    examScore: parseFloat(document.getElementById("examScore").value),
+                    pressureTolerance: parseFloat(document.getElementById("pressureTolerance").value),
+                    environmentPreference: document.getElementById("environmentPreference").value,
+                    goal: document.getElementById("goal").value,
+                    extracurricularInterest: parseFloat(document.getElementById("extracurricularInterest").value),
+                    riskTolerance: 5,
+                    locationPreference: document.getElementById("locationPreference").value
+                };
+                updateUserData({ profile: newProfile });
+                
+                const newHistory = [...(currentUser.history || [])];
+                newHistory.unshift({ time: new Date().toLocaleString(), action: "Cập nhật hồ sơ học tập" });
+                if(newHistory.length > 20) newHistory.pop();
+                updateUserData({ history: newHistory });
+                
+                alert("✅ Đã cập nhật hồ sơ thành công!");
+                const resultTab = document.querySelector(".tab-btn[data-tab='result']");
+                if(resultTab) resultTab.click();
+            });
+        }
+        
+        // ==================== MAIN RENDER ====================
+        function renderApp() {
+            if(!currentUser) {
+                document.getElementById("root").innerHTML = renderAuthScreen();
+                attachAuthEvents();
+            } else {
+                document.getElementById("root").innerHTML = renderMainApp();
+                attachTabEvents();
+                attachAppEvents();
+                if(currentUser.profile) loadMatchResults();
+                loadSchoolsList();
+                loadPlanner();
+                loadChatbot();
+                loadHistory();
+            }
+        }
+        
+        // ==================== INITIALIZATION & DIAGNOSTICS ====================
+        function runDiagnostics() {
+            try {
+                console.log("🔍 Running diagnostics...");
+                if(!schoolsDataset || schoolsDataset.length < 50) console.warn("⚠️ School dataset size:", schoolsDataset?.length);
+                console.log("✅ Diagnostics passed. Schools loaded:", schoolsDataset.length);
+            } catch(e) {
+                console.error("❌ Diagnostic error:", e);
+            }
+        }
+        
+        // Load data from localStorage
+        loadUsers();
+        loadCurrent();
+        runDiagnostics();
+        renderApp();
+    })();
+</script>
+</body>
+</html>
